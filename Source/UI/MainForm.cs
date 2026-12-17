@@ -348,7 +348,7 @@ public sealed class MainForm : Form
         Item(L.T("复制链接路径"),(_,_)=>Copy(false)); Item(L.T("复制目标路径"),(_,_)=>Copy(true)); menu.Items.Add(new ToolStripSeparator());
         Item(L.T("计算所选大小"),async (_,_)=>await Calculate(SelectedRows(),false));
         Item(L.T("强制重算所选大小"),async (_,_)=>await Calculate(SelectedRows(),true)); menu.Items.Add(new ToolStripSeparator());
-        Item(L.T("修改指向…"),(_,_)=>Retarget()); Item(L.T("删除链接本身…"),(_,_)=>DeleteLinks());
+        Item(L.T("修改指向…"),async (_,_)=>await Retarget()); Item(L.T("删除链接本身…"),(_,_)=>DeleteLinks());
         menu.Opening += (_,e)=> { if(busy || SelectedRows().Count==0)e.Cancel=true; };
         grid.ContextMenuStrip=menu;
         grid.KeyDown += (_,e)=> { if(e.Control && e.KeyCode==Keys.C) { Copy(false); e.Handled=true; } if(e.KeyCode==Keys.F5 && !busy) { _=RefreshLinks(); e.Handled=true; } };
@@ -592,17 +592,46 @@ public sealed class MainForm : Form
             var created=Reparse.Read(d.LinkPath);if(cache.TryGetValue(created.Target,out var known))created.Size=known;
             rows.Add(created);newPaths.Add(created.Path);Render();status.Text=L.T("链接已创建，已标记为新发现。");});
     }
-    void Retarget()
+    async Task Retarget()
     {
         var list=SelectedRows();if(busy||list.Count!=1)return;var r=list[0];
         if(!r.Editable||r.IsSystem){Dark.ShowError(this,L.T("卷挂载点、系统属性链接或读取失败的项目在首版中只读。"));return;}
         using var d=new LinkDialog(r);if(d.ShowDialog(this)!=DialogResult.OK)return;
         if(Dark.Message(this,L.T("确认修改指向"),L.T("链接：{0}\r\n\r\n原目标：{1}\r\n新目标：{2}\r\n\r\n不移动文件。请先退出正在使用该链接的软件。",r.Path,r.Target,d.TargetPath),true)!=DialogResult.OK)return;
-        Try(()=>{Reparse.Retarget(r,d.TargetPath);int i=rows.IndexOf(r);
-            rows[i]=Reparse.Read(r.Path);if(cache.TryGetValue(rows[i].Target,out var known))rows[i].Size=known;
-            // A retarget does not change either target folder's contents;
-            // preserve both target-based size entries for other links.
-            Render();status.Text=L.T("链接指向已修改，旧关系已记录。");});
+        SetBusy(true); stop.Enabled=false;
+        bool completed=false;
+        try
+        {
+            var request=RetargetRequest.FromRow(r,d.TargetPath);
+            try { request.Execute(); }
+            catch(Win32Exception e) when(RetargetElevation.CanRetry(e))
+            {
+                status.Text=L.T("修改指向需要管理员权限，正在请求授权…");
+                int? exit=await RetargetElevation.RunAsync(request);
+                if(exit==null) { status.Text=L.T("已取消管理员授权；未修改链接指向。"); return; }
+                if(exit!=0)
+                {
+                    status.Text=L.T("修改指向未完成，请刷新后核对链接。");
+                    if(exit!=RetargetElevation.ReportedFailure) Dark.ShowError(this,status.Text);
+                    return;
+                }
+            }
+            completed=true;
+            int i=rows.IndexOf(r);
+            var updated=Reparse.Read(r.Path);
+            if(updated.Tag!=r.Tag || !Paths.Normalize(updated.Target).Equals(Paths.Normalize(d.TargetPath),StringComparison.OrdinalIgnoreCase))
+                throw new IOException(L.T("修改结果尚未核实，请刷新列表。"));
+            if(cache.TryGetValue(updated.Target,out var known))updated.Size=known;
+            rows[i]=updated;
+            // Keep both target-based size entries; retargeting never moves target files.
+            Render();status.Text=L.T("链接指向已修改，旧关系已记录。");
+        }
+        catch(Exception e)
+        {
+            status.Text=L.T(completed ? "修改结果尚未核实，请刷新列表。" : "修改指向未完成，请刷新后核对链接。");
+            Dark.ShowError(this,e.Message);
+        }
+        finally { SetBusy(false); }
     }
     void DeleteLinks()
     {
