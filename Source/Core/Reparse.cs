@@ -112,7 +112,11 @@ public static class Reparse
         try { WriteRaw(h, Build(row.Tag, stored, row.Relative)); }
         catch (Exception e)
         {
-            try { if (!ReadRaw(h).SequenceEqual(row.Raw)) WriteRaw(h, row.Raw); }
+            try
+            {
+                if (!ReadRaw(h).SequenceEqual(row.Raw)) WriteRaw(h, row.Raw);
+                if (!ReadRaw(h).SequenceEqual(row.Raw)) throw new IOException(L.T("链接恢复结果无法核实。"));
+            }
             catch (Exception rollback) { throw new IOException(L.T("修改失败，恢复也失败：{0}。旧关系已记录在操作日志。", rollback.Message), e); }
             throw;
         }

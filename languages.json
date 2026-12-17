@@ -294,6 +294,14 @@
     {"zh":"查询超时（秒）：","en":"Query timeout (seconds):"},
     {"zh":"仅等待 Everything 返回结果；IPC 保持 5 秒。","en":"Only Everything response wait is changed; IPC stays at 5s."},
     {"zh":"请输入 5 至 600 之间的整数秒数。","en":"Enter an integer from 5 to 600 seconds."},
-    {"zh":"查询超时已设置为 {0} 秒；下次查询生效。","en":"Query timeout set to {0} seconds; takes effect on the next query."}
+    {"zh":"查询超时已设置为 {0} 秒；下次查询生效。","en":"Query timeout set to {0} seconds; takes effect on the next query."},
+    {"zh":"修改指向需要管理员权限，正在请求授权…","en":"Administrator permission is needed to retarget the link. Requesting elevation…"},
+    {"zh":"已取消管理员授权；未修改链接指向。","en":"Administrator authorization canceled; link target unchanged."},
+    {"zh":"修改指向未完成，请刷新后核对链接。","en":"Retargeting did not complete. Refresh to verify the link."},
+    {"zh":"修改结果尚未核实，请刷新列表。","en":"The retarget result has not been verified. Refresh the list."},
+    {"zh":"链接恢复结果无法核实。","en":"Could not verify restoration of the link."},
+    {"zh":"修改指向请求无效。","en":"Invalid retarget request."},
+    {"zh":"无法启动管理员修改进程。","en":"Could not start the elevated retarget process."},
+    {"zh":"修改指向子进程需要管理员权限。","en":"The retarget subprocess requires administrator privileges."}
   ]
 }
