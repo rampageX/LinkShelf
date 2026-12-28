@@ -382,6 +382,20 @@ public sealed class MainForm : Form
         bool ipcAccepted=false;
         try
         {
+            status.Text=L.T("正在检测 Everything 属性索引…");
+            var attributesIndexed=await Task.Run(()=>EverythingIpc.AttributesIndexed(instance),token);
+            token.ThrowIfCancellationRequested();
+            if(attributesIndexed==false)
+            {
+                var title=L.T("Everything 属性索引未开启");
+                string message=L.T("当前 Everything 实例（{0}）未开启属性索引，查询目录链接可能耗时较长。\r\n\r\n建议在 Everything → 工具 → 选项 → 索引中勾选“索引属性”（Index attributes），等待索引完成后点击“连接 / 刷新”。\r\n\r\n是否仍要继续本次查询？",instance.ToString());
+                if(Dark.Message(this,title,message,true,L.T("继续查询"))!=DialogResult.OK)
+                {
+                    status.Text=L.T("已取消查询，保留原列表；开启属性索引后可刷新。");
+                    return;
+                }
+            }
+            token.ThrowIfCancellationRequested();
             status.Text=L.T("IPC 连接中…");
             reply=new(TaskCreationOptions.RunContinuationsAsynchronously); expectedSender=instance.Handle; queryId++;
             var current=reply;

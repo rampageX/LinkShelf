@@ -54,6 +54,7 @@ static class Tests
             var inaccessible=new LinkRow{Path=@"C:\partial",Target=@"E:\partial",Size=new SizeResult(1024,2,1,0,false,"部分大小 · 有读取失败")};
             Check(Paths.CountableOffloads(new[]{missing,inaccessible}).Single()==inaccessible,
                   "permission and partial scan errors remain in offload accounting");
+            AttributeIndexTests();
             byte[] name=Encoding.Unicode.GetBytes("缓存\0"),parent=Encoding.Unicode.GetBytes("C:\\\0");
             byte[] packet=new byte[40+name.Length+parent.Length];
             void W(int off,uint v)=>BitConverter.GetBytes(v).CopyTo(packet,off);
@@ -71,6 +72,36 @@ static class Tests
             return 0;
         }
         catch(Exception e){Console.Error.WriteLine(e);return 1;}
+    }
+    static void AttributeIndexTests()
+    {
+        int calls=0;
+        Check(EverythingIpc.ProbeAttributes((command,arg)=>
+        {
+            calls++;
+            if(command!=411 || arg!=6) throw new Exception("Unexpected fast-path IPC command");
+            return 1;
+        })==true && calls==1,"indexed attributes detected with a single IPC call");
+
+        bool? Probe(long? attributes=0,long? major=1,long? minor=5,long? revision=0,long? loaded=1) =>
+            EverythingIpc.ProbeAttributes((command,arg)=>command switch
+            {
+                411 when arg==6 => attributes,
+                0 when arg==0 => major,
+                1 when arg==0 => minor,
+                2 when arg==0 => revision,
+                401 when arg==0 => loaded,
+                _ => throw new Exception("Unexpected attribute IPC command")
+            });
+        Check(Probe()==false,"Everything 1.5 with loaded database and disabled attribute index");
+        Check(Probe(minor:4,revision:1)==false,"Everything 1.4.1 supports attribute indexing probe");
+        Check(Probe(minor:4,revision:0)==null && Probe(minor:3)==null,"legacy clients are not falsely warned");
+        Check(Probe(attributes:null)==null && Probe(major:null)==null && Probe(minor:null)==null &&
+            Probe(minor:4,revision:null)==null && Probe(loaded:null)==null,"IPC failure is unknown, not disabled");
+        Check(Probe(loaded:0)==null && Probe(major:0)==null,"unready database or unknown client is not falsely warned");
+        Check(L.ForCulture("en-US","继续查询")=="Continue query" &&
+            L.ForCulture("en-US","Everything 属性索引未开启")=="Everything attribute indexing is disabled",
+            "attribute index warning is bilingual");
     }
     static void GroupingTest()
     {

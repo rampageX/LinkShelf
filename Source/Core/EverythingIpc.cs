@@ -13,6 +13,37 @@ public static class EverythingIpc
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll", SetLastError = true)]
     static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint msg, IntPtr wparam, ref CopyData data, uint flags, uint timeout, out IntPtr result);
+    // WM_USER commands from Everything_ipc.h (Everything 1.4.1+).
+    const uint WmUser = 0x0400;
+    const int GetMajorVersion = 0, GetMinorVersion = 1, GetRevision = 2;
+    const int IsDbLoaded = 401, IsFileInfoIndexed = 411, FileInfoAttributes = 6;
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+    static extern IntPtr SendScalarTimeout(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam, uint flags, uint timeout, out IntPtr result);
+
+    // A failed/unsupported probe is unknown, not evidence that indexing is off.
+    // The normal query remains available even if these optional commands fail.
+    public static bool? AttributesIndexed(EverythingInstance instance) =>
+        ProbeAttributes((command, argument) =>
+            SendScalarTimeout(instance.Handle, WmUser, new IntPtr(command), new IntPtr(argument),
+                2, 500, out var result) != IntPtr.Zero ? result.ToInt64() : null);
+
+    internal static bool? ProbeAttributes(Func<int, int, long?> send)
+    {
+        // Fast path: an affirmative response needs no supplemental probes.
+        long? indexed = send(IsFileInfoIndexed, FileInfoAttributes);
+        if (indexed is null) return null;
+        if (indexed != 0) return true;
+
+        // Older versions can return zero for an unsupported command. Only
+        // warn when the API is supported and the database is fully loaded.
+        if (send(GetMajorVersion, 0) != 1) return null;
+        long? minor = send(GetMinorVersion, 0);
+        if (minor is null or < 4) return null;
+        if (minor == 4 && send(GetRevision, 0) is not >= 1) return null;
+        if (send(IsDbLoaded, 0) is not > 0) return null;
+        return false;
+    }
+
     public static List<EverythingInstance> Instances()
     {
         var result = new List<EverythingInstance>();
@@ -26,7 +57,8 @@ public static class EverythingIpc
     }
     public static void Send(EverythingInstance instance, IntPtr replyWindow, uint replyId)
     {
-        // Attribute-only query uses the existing index. Tag and target reads happen in our process.
+        // Attribute-only query uses the existing index when attributes are indexed.
+        // Tag and target reads happen in our process.
         byte[] search = Encoding.Unicode.GetBytes("folder: attrib:L\0");
         byte[] packet = new byte[20 + search.Length];
         BitConverter.GetBytes(unchecked((uint)replyWindow.ToInt64())).CopyTo(packet, 0);

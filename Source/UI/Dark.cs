@@ -34,7 +34,7 @@ public static class Dark
     }
     public static Button Button(string label, EventHandler click, int width = 110)
     { var b = new DarkButton { Text = label, AutoSize = false, Width = width, Height = 34, Margin = new Padding(0,0,8,0) }; b.Click += click; return b; }
-    public static DialogResult Message(IWin32Window? owner, string title, string text, bool confirm = false)
+    public static DialogResult Message(IWin32Window? owner, string title, string text, bool confirm = false, string? confirmLabel = null)
     {
         using var f = new DarkForm { Text = title, ClientSize = new Size(520,250), MinimumSize = new Size(450,250), FormBorderStyle = FormBorderStyle.Sizable, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false };
         var layout = new DarkTableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(20), RowCount = 2, ColumnCount = 1 };
@@ -42,7 +42,7 @@ public static class Dark
         var content = new TextBox { Text = text, Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None };
         var buttons = new DarkFlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         var cancel = Button(confirm ? L.T("取消") : L.T("知道了"), (_,_) => { f.DialogResult = DialogResult.Cancel; }, 90); buttons.Controls.Add(cancel); f.CancelButton = cancel;
-        if (confirm) { var ok = Button(L.T("确认"), (_,_) => { f.DialogResult = DialogResult.OK; }, 90); buttons.Controls.Add(ok); f.AcceptButton = ok; }
+        if (confirm) { var ok = Button(confirmLabel ?? L.T("确认"), (_,_) => { f.DialogResult = DialogResult.OK; }, confirmLabel == null ? 90 : 132); buttons.Controls.Add(ok); f.AcceptButton = ok; }
         layout.Controls.Add(content,0,0); layout.Controls.Add(buttons,0,1); f.Controls.Add(layout); Apply(f);
         return owner == null ? f.ShowDialog() : f.ShowDialog(owner);
     }
