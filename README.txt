@@ -1,12 +1,6 @@
-﻿LinkShelf 1.0.9 Stable
+﻿LinkShelf 1.0.10 Stable
 
-v1.0.9：修改链接指向时，若 Windows 返回权限不足，仅对单次改向操作请求 UAC 管理员授权，主程序保持普通权限，Everything IPC 不受影响。提权后重新核对原链接，保留操作日志和失败恢复机制。已通过 Windows 原生测试及用户实机验收。
-
-v1.0.8：修复 Mover 窗口标题仍显示 1.0.5 的问题。管理器和 Mover 的窗口标题改为从程序集版本自动取得，避免以后升级版本号时遗漏标题；增加 Mover 标题与程序集版本一致性测试。其余功能保持不变。
-
-v1.0.7：Mover 一级右键菜单的 Icon 注册表值改为纯 LinkShelfMover.exe 完整路径，不再带 ,0，解决 WizTree 等第三方右键菜单不显示图标的问题；旧菜单可正常卸载，右键执行命令及迁移流程保持不变。
-
-v1.0.6：左下角显示 Everything IPC 连接、等待返回、结果解析阶段，等待结果超时单独提示。信息行最右端「设置」可调整查询等待超时，默认 30 秒，支持 5–600 秒，保存至 LinkShelf.settings.json；IPC 发送超时仍为 5 秒。中英文界面、缓存、统计逻辑和 Mover 迁移回退流程不变。
+历史版本变更详见 CHANGELOG.md；本版发布说明见 RELEASE_NOTES.md。
 
 运行：完整解压发布包，双击 LinkShelf.exe（管理）或 LinkShelfMover.exe（迁移）。
 语言：随包的 languages.json 包含中英文全部词条；中文 Windows 界面使用中文，其他语言界面使用英文。切换 Windows 语言后请重启本程序。语言文件丢失或损坏时可使用 EXE 内嵌备份。原有 LinkShelf.sizes.json、LinkShelf.links.json、LinkShelf.settings.json 无需转换。
